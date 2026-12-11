@@ -11,6 +11,8 @@ All four RequestFlow packages target `netstandard2.0;net462;net8.0;net10.0`.
 | `netstandard2.0` | Libraries and applications that consume .NET Standard 2.0 |
 | `net462` | Applications that require an explicit .NET Framework 4.6.2 NuGet asset |
 
+Applications targeting .NET 11 resolve and run on the `net10.0` asset.
+
 ## Package dependencies
 
 - `RequestFlow.Abstractions` has no package dependencies on `net8.0` or `net10.0`. On `netstandard2.0` and `net462`, it depends on `Microsoft.Bcl.AsyncInterfaces` 8.0.0 for streaming contracts, which brings `System.Threading.Tasks.Extensions` 4.5.4 for `ValueTask` transitively.
