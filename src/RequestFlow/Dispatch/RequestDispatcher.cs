@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,6 +15,20 @@ internal sealed class RequestDispatcher(DispatchMap map, IServiceProvider servic
     {
         ThrowHelper.ThrowIfNull(request);
 
+        return SendCoreAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task SendAsync(IRequest request, CancellationToken cancellationToken = default)
+    {
+        ThrowHelper.ThrowIfNull(request);
+
+        return SendCoreAsync<NoResult>(request, cancellationToken);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private Task<TResponse> SendCoreAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+    {
         Type requestType = request.GetType();
 
         if (!_map.TryGetPlanFor(requestType, out RequestPlanBase? plan))
@@ -24,13 +39,5 @@ internal sealed class RequestDispatcher(DispatchMap map, IServiceProvider servic
                 requestType, expected: plan.ResponseType, actual: typeof(TResponse));
 
         return typedPlan.ExecuteAsync(request, _services, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task SendAsync(IRequest request, CancellationToken cancellationToken = default)
-    {
-        ThrowHelper.ThrowIfNull(request);
-
-        return SendAsync<NoResult>(request, cancellationToken);
     }
 }

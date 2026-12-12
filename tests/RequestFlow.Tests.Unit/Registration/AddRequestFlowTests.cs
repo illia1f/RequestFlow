@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using RequestFlow.Tests.RegistrationFixtures;
 using RequestFlow.Tests.ValidationFixtures;
@@ -346,7 +347,94 @@ public sealed class AddRequestFlowValidationTests
         exception.Problems.ShouldContain(p => p.Message.Contains(nameof(Lonely)));
     }
 
+    [Fact]
+    public async Task Given_Static_Type_When_Registering_Handlers_From_Assembly_Containing_Type_Then_Its_Assembly_Handlers_Are_Registered()
+    {
+        var services = new ServiceCollection();
+        services.AddRequestFlow(o => o.RegisterHandlersFromAssemblyContaining(typeof(StaticMarker)));
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        string result = await provider.GetRequiredService<IRequestDispatcher>()
+            .SendAsync(new AddRequestFlowTests.Echo("from-type"));
+
+        result.ShouldBe("from-type");
+    }
+
+    [Fact]
+    public void Given_Null_Type_When_Registering_Handlers_From_Assembly_Containing_Type_Then_Throws_Argument_Null_Exception()
+    {
+        var options = new RequestFlowOptions();
+
+        ArgumentNullException exception = Should.Throw<ArgumentNullException>(() =>
+            options.RegisterHandlersFromAssemblyContaining(null!));
+
+        exception.ParamName.ShouldBe("type");
+    }
+
+    [Fact]
+    public void Given_Multiple_Assemblies_When_Registering_Handlers_From_Assemblies_Then_Handlers_From_All_Assemblies_Are_Registered()
+    {
+        var services = new ServiceCollection();
+
+        services.AddRequestFlow(o => o.RegisterHandlersFromAssemblies(
+            typeof(AddRequestFlowTests).Assembly,
+            typeof(Lonely).Assembly));
+
+        services.ShouldContain(d => d.ServiceType == typeof(IRequestHandler<AddRequestFlowTests.Echo, string>));
+        services.ShouldContain(d => d.ServiceType == typeof(IRequestHandler<Rooted, int>));
+    }
+
+    [Fact]
+    public void Given_Duplicate_Assemblies_When_Registering_Handlers_From_Assemblies_Then_Handler_Is_Registered_Once()
+    {
+        var services = new ServiceCollection();
+        Assembly unitTestsAssembly = typeof(AddRequestFlowTests).Assembly;
+
+        services.AddRequestFlow(o => o.RegisterHandlersFromAssemblies(unitTestsAssembly, unitTestsAssembly));
+
+        services.Count(d => d.ServiceType == typeof(IRequestHandler<AddRequestFlowTests.Echo, string>))
+            .ShouldBe(1);
+    }
+
+    [Fact]
+    public void Given_No_Assemblies_When_Registering_Handlers_From_Assemblies_Then_Registration_Succeeds_Without_Adding_Handlers()
+    {
+        var services = new ServiceCollection();
+
+        services.AddRequestFlow(o => o.RegisterHandlersFromAssemblies());
+        using ServiceProvider provider = services.BuildServiceProvider();
+        provider.ValidateRequestFlow();
+
+        services.ShouldNotContain(d => d.ServiceType == typeof(IRequestHandler<AddRequestFlowTests.Echo, string>));
+    }
+
+    [Fact]
+    public void Given_Null_Assemblies_Array_When_Registering_Handlers_From_Assemblies_Then_Throws_Argument_Null_Exception()
+    {
+        var options = new RequestFlowOptions();
+
+        ArgumentNullException exception = Should.Throw<ArgumentNullException>(() =>
+            options.RegisterHandlersFromAssemblies(null!));
+
+        exception.ParamName.ShouldBe("assemblies");
+    }
+
+    [Fact]
+    public void Given_Null_Assembly_Element_When_Registering_Handlers_From_Assemblies_Then_Throws_Argument_Exception_Without_Registering_Earlier_Assemblies()
+    {
+        var options = new RequestFlowOptions();
+
+        ArgumentException exception = Should.Throw<ArgumentException>(() =>
+            options.RegisterHandlersFromAssemblies(typeof(AddRequestFlowTests).Assembly, null!));
+
+        exception.ParamName.ShouldBe("assemblies");
+        options.Assemblies.ShouldBeEmpty();
+    }
+
     #region Helpers
+
+    private static class StaticMarker
+    { }
 
     private static RequestFlowValidationException ScanFixtureAssembly(bool allowAllUnhandledRequests = false)
     {

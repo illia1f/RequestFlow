@@ -22,12 +22,9 @@ internal abstract class ValueVoidRequestPlan : ValueRequestPlan<NoResult>
 internal sealed class ValueVoidRequestPlan<TRequest> : ValueVoidRequestPlan
     where TRequest : IValueRequest<NoResult>
 {
-    private readonly ValueVoidLevelEntry _handler =
-        ValueChainBuilder.VoidHandler<TRequest>();
-
     public override ValueTask ExecuteVoidAsync(
         object request,
         IServiceProvider services,
         CancellationToken cancellationToken)
-        => _handler(request, services, cancellationToken);
+        => ValueLevelFactory.InvokeVoidHandler<TRequest>(request, services, cancellationToken);
 }

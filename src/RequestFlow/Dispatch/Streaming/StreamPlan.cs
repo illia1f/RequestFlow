@@ -11,10 +11,8 @@ namespace RequestFlow;
 internal sealed class StreamPlan<TRequest, TItem> : StreamPlan<TItem>
     where TRequest : IStreamRequest<TItem>
 {
-    private readonly StreamLevelEntry<TItem> _handler = StreamChainBuilder.Handler<TRequest, TItem>();
-
     /// <inheritdoc />
     public override IAsyncEnumerable<TItem> Execute(
         object request, IServiceProvider services, CancellationToken cancellationToken)
-        => _handler(request, services, cancellationToken);
+        => StreamLevelFactory.InvokeHandler<TRequest, TItem>(request, services, cancellationToken);
 }

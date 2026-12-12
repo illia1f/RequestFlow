@@ -10,7 +10,7 @@ internal static class ChainBuilder
     public static LevelEntry<TResponse> Typed<TRequest, TResponse>(StageChain chain)
         where TRequest : IRequest<TResponse>
     {
-        LevelEntry<TResponse> level = TypedHandler<TRequest, TResponse>();
+        LevelEntry<TResponse> level = LevelFactory.Handler<TRequest, TResponse>();
 
         for (int i = chain.StageTypes.Length - 1; i >= 0; i--)
             level = LevelFactory.Stage<TRequest, TResponse>(chain.StageTypes[i], level);
@@ -25,21 +25,13 @@ internal static class ChainBuilder
     public static LevelEntry<NoResult> Void<TRequest>(StageChain chain)
         where TRequest : IRequest<NoResult>
     {
-        LevelEntry<NoResult> level = VoidHandler<TRequest>();
+        LevelEntry<NoResult> level = LevelFactory.VoidHandler<TRequest>();
 
         for (int i = chain.StageTypes.Length - 1; i >= 0; i--)
             level = VoidStage<TRequest>(chain.StageTypes[i], chain.TypedShapes[i], level);
 
         return level;
     }
-
-    public static LevelEntry<TResponse> TypedHandler<TRequest, TResponse>()
-        where TRequest : IRequest<TResponse>
-        => LevelFactory.Handler<TRequest, TResponse>();
-
-    public static LevelEntry<NoResult> VoidHandler<TRequest>()
-        where TRequest : IRequest<NoResult>
-        => LevelFactory.VoidHandler<TRequest>();
 
     // A stage that implements both shapes runs as the two-parameter one, which the freeze recorded.
     private static LevelEntry<NoResult> VoidStage<TRequest>(

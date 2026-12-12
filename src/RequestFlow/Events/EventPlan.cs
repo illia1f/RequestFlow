@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -51,6 +52,14 @@ internal abstract class EventPlan
 
     protected HandlerEntry[] Entries { get; }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected static bool IsCompletedSuccessfully(Task task)
+#if NET8_0_OR_GREATER
+        => task.IsCompletedSuccessfully;
+#else
+        => task.Status == TaskStatus.RanToCompletion;
+#endif
+
     protected void ThrowIfCanceledBeforePublication(CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -91,12 +100,10 @@ internal abstract class EventPlan
         IServiceProvider services,
         CancellationToken cancellationToken)
     {
-        EventHandlerModel handler = Handlers[index];
-
         try
         {
             Task task = Entries[index](services, @event, cancellationToken);
-            return NullTaskGuard.FromEventHandler(task, EventType, handler.HandlerType);
+            return task ?? NullTaskGuard.FromEventHandler(task!, EventType, Handlers[index].HandlerType);
         }
         catch (Exception exception)
         {
@@ -131,7 +138,7 @@ internal abstract class EventPlan
         CancellationToken cancellationToken)
     {
         Task task = Start(index, @event, services!, cancellationToken);
-        return task.Status == TaskStatus.RanToCompletion
+        return IsCompletedSuccessfully(task)
             ? NoFailureTask
             : CaptureFailureAsync(index, task);
     }

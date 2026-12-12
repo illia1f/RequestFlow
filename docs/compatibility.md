@@ -13,6 +13,11 @@ All four RequestFlow packages target `netstandard2.0;net462;net8.0;net10.0`.
 
 Applications targeting .NET 11 resolve and run on the `net10.0` asset.
 
+## .NET Framework binding redirects
+
+A .NET Framework app may need a binding redirect when a precompiled library or plugin references an older RequestFlow assembly version than the app ships.
+To add a redirect to `App.config` or `Web.config`, see [Microsoft's binding redirect instructions](https://learn.microsoft.com/en-us/dotnet/framework/configure-apps/redirect-assembly-versions).
+
 ## Package dependencies
 
 - `RequestFlow.Abstractions` has no package dependencies on `net8.0` or `net10.0`. On `netstandard2.0` and `net462`, it depends on `Microsoft.Bcl.AsyncInterfaces` 8.0.0 for streaming contracts, which brings `System.Threading.Tasks.Extensions` 4.5.4 for `ValueTask` transitively.
@@ -20,11 +25,11 @@ Applications targeting .NET 11 resolve and run on the `net10.0` asset.
 - `RequestFlow.Cqrs.Abstractions` depends on `RequestFlow.Abstractions`.
 - `RequestFlow.Cqrs` depends on `RequestFlow.Cqrs.Abstractions` and `RequestFlow`.
 
-ASP.NET Core is not required by the packages. The runtime integrates through `IServiceCollection` and `IServiceProvider`.
+None of the packages require ASP.NET Core. RequestFlow integrates through `IServiceCollection` and `IServiceProvider`.
 
 ## Compiler and build integration
 
-RequestFlow performs registration and validation in the application process during startup. It ships no analyzer package, compiler plugin, or generated dispatch source.
+RequestFlow runs registration and validation in-process at startup. There is no analyzer package, compiler plugin, or source generator.
 
 ## Trimming and NativeAOT
 

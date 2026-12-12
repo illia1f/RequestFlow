@@ -72,6 +72,17 @@ public sealed class StreamChainAllocationTests
         withoutToken.ShouldBeLessThan(withToken);
     }
 
+    [Fact]
+    public async Task Given_A_Suspending_Stream_When_Enumerating_More_Items_Then_Allocation_Does_Not_Grow_With_Item_Count()
+    {
+        IStreamDispatcher dispatcher = Build();
+
+        long shortWalk = await MeasureSuspendingAsync(dispatcher, items: 4);
+        long longWalk = await MeasureSuspendingAsync(dispatcher, items: 64);
+
+        longWalk.ShouldBe(shortWalk);
+    }
+
     #region Helpers
 
     private static IStreamDispatcher Build(Action<RequestFlowOptions>? configure = null)
@@ -109,7 +120,93 @@ public sealed class StreamChainAllocationTests
         { }
     }
 
+    private static async Task<long> MeasureSuspendingAsync(IStreamDispatcher dispatcher, int items)
+    {
+        for (int i = 0; i < 64; i++)
+            await DrainSuspendingAsync(dispatcher, items);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        await DrainSuspendingAsync(dispatcher, items);
+
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    private static async Task DrainSuspendingAsync(IStreamDispatcher dispatcher, int items)
+    {
+        var request = new ManualSuspendingTicks(items);
+        await using IAsyncEnumerator<int> enumerator = dispatcher.Stream(request).GetAsyncEnumerator();
+        while (true)
+        {
+            ValueTask<bool> move = enumerator.MoveNextAsync();
+            request.CompleteNext();
+            if (!await move)
+                break;
+        }
+    }
+
     public sealed record Ticks(int Count) : IStreamRequest<int>;
+
+    public sealed class ManualSuspendingTicks(int count) : IStreamRequest<int>
+    {
+        private readonly ManualSuspendingEnumerator _enumerator = new(count);
+
+        public IAsyncEnumerator<int> GetEnumerator() => _enumerator;
+
+        public void CompleteNext() => _enumerator.CompleteNext();
+    }
+
+    public sealed class ManualSuspendingTicksHandler : IStreamRequestHandler<ManualSuspendingTicks, int>
+    {
+        public IAsyncEnumerable<int> Handle(ManualSuspendingTicks request, CancellationToken cancellationToken)
+            => new ManualSuspendingSequence(request);
+    }
+
+    private sealed class ManualSuspendingSequence(ManualSuspendingTicks request) : IAsyncEnumerable<int>
+    {
+        public IAsyncEnumerator<int> GetAsyncEnumerator(CancellationToken cancellationToken = default)
+            => request.GetEnumerator();
+    }
+
+    private sealed class ManualSuspendingEnumerator(int count)
+        : IAsyncEnumerator<int>, System.Threading.Tasks.Sources.IValueTaskSource<bool>
+    {
+        private System.Threading.Tasks.Sources.ManualResetValueTaskSourceCore<bool> _core;
+        private int _remaining = count;
+
+        public int Current { get; private set; }
+
+        public ValueTask<bool> MoveNextAsync()
+        {
+            _core.Reset();
+            return new ValueTask<bool>(this, _core.Version);
+        }
+
+        public void CompleteNext()
+        {
+            if (_remaining > 0)
+            {
+                Current = _remaining--;
+                _core.SetResult(true);
+            }
+            else
+            {
+                _core.SetResult(false);
+            }
+        }
+
+        public ValueTask DisposeAsync() => default;
+
+        public bool GetResult(short token) => _core.GetResult(token);
+
+        public System.Threading.Tasks.Sources.ValueTaskSourceStatus GetStatus(short token) => _core.GetStatus(token);
+
+        public void OnCompleted(
+            Action<object?> continuation,
+            object? state,
+            short token,
+            System.Threading.Tasks.Sources.ValueTaskSourceOnCompletedFlags flags)
+            => _core.OnCompleted(continuation, state, token, flags);
+    }
 
     public sealed class TicksHandler : IStreamRequestHandler<Ticks, int>
     {

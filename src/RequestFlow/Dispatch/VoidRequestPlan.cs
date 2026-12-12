@@ -11,10 +11,8 @@ namespace RequestFlow;
 internal sealed class VoidRequestPlan<TRequest> : RequestPlan<NoResult>
     where TRequest : IRequest<NoResult>
 {
-    private readonly LevelEntry<NoResult> _handler = ChainBuilder.VoidHandler<TRequest>();
-
     /// <inheritdoc />
     public override Task<NoResult> ExecuteAsync(
         object request, IServiceProvider services, CancellationToken cancellationToken)
-        => _handler(request, services, cancellationToken);
+        => LevelFactory.InvokeVoidHandler<TRequest>(request, services, cancellationToken);
 }
