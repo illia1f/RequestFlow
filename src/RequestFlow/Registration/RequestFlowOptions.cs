@@ -299,7 +299,19 @@ public sealed class RequestFlowOptions
     /// Scans the assembly containing <typeparamref name="T"/> for handlers and requests.
     /// </summary>
     public RequestFlowOptions RegisterHandlersFromAssemblyContaining<T>()
-        => RegisterHandlersFromAssembly(typeof(T).Assembly);
+        => RegisterHandlersFromAssemblyContaining(typeof(T));
+
+    /// <summary>
+    /// Scans the assembly containing <paramref name="type"/> for handlers and requests.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"/>
+    public RequestFlowOptions RegisterHandlersFromAssemblyContaining(Type type)
+    {
+        if (type is null)
+            throw new ArgumentNullException(nameof(type));
+
+        return RegisterHandlersFromAssembly(type.Assembly);
+    }
 
     /// <summary>
     /// Scans the assembly containing the active <c>AddRequestFlow</c> configuration delegate.
@@ -327,6 +339,27 @@ public sealed class RequestFlowOptions
             throw new ArgumentNullException(nameof(assembly));
 
         Assemblies.Add(assembly);
+
+        return this;
+    }
+
+    /// <summary>
+    /// Scans each assembly in <paramref name="assemblies"/> for handlers and requests.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"/>
+    /// <exception cref="ArgumentException"/>
+    public RequestFlowOptions RegisterHandlersFromAssemblies(params Assembly[] assemblies)
+    {
+        if (assemblies is null)
+            throw new ArgumentNullException(nameof(assemblies));
+
+        foreach (Assembly assembly in assemblies)
+        {
+            if (assembly is null)
+                throw new ArgumentException("Assemblies must not contain null.", nameof(assemblies));
+        }
+
+        Assemblies.AddRange(assemblies);
 
         return this;
     }

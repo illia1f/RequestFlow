@@ -14,9 +14,10 @@ services.AddRequestFlow(o => o
 
 | Option                                        | What it does                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `RegisterHandlersFromAssemblyContaining<T>()` | Scans the assembly containing `T`                                              |
+| `RegisterHandlersFromAssemblyContaining<T>()`, `RegisterHandlersFromAssemblyContaining(type)` | Scans the assembly containing `T` or `type` |
 | `RegisterHandlersFromCallingAssembly()`       | Scans the assembly containing the `AddRequestFlow` configuration delegate       |
 | `RegisterHandlersFromAssembly(assembly)`      | Scans the given assembly                                                        |
+| `RegisterHandlersFromAssemblies(assembly, ...)` | Scans each given assembly                                                     |
 | `RegisterGenericHandler(handlerType, ...)`    | Closes an open generic handler over the declared types                          |
 | `AddStage(stageType, configure?)`             | Wraps applicable handlers in a stage; `configure` narrows its reach and sets its lifetime (see [stages.md](stages.md)) |
 | `AddValueStage(stageType, configure?)`        | The same for ValueTask handlers, on a chain of its own (see [value-tasks.md](value-tasks.md#valuetask-stages)) |

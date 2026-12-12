@@ -4,6 +4,57 @@ namespace RequestFlow.Tests.Unit.Events;
 
 public sealed class EventSemanticsTests
 {
+    [Theory]
+    [InlineData("Sequential", false)]
+    [InlineData("Sequential", true)]
+    [InlineData("FailFast", false)]
+    [InlineData("FailFast", true)]
+    [InlineData("Parallel", false)]
+    [InlineData("Parallel", true)]
+    public async Task Given_A_Handler_Mutating_Ambient_Context_When_Publishing_Then_The_Callers_Async_Local_And_Synchronization_Context_Are_Restored(
+        string strategy, bool pending)
+    {
+        var services = new ServiceCollection();
+        services.AddRequestFlow(options =>
+        {
+            options.AddEventHandler<MutatingAmbientContextHandler>()
+                .AddEventHandler<SecondAmbientContextHandler>();
+            if (strategy == "FailFast")
+                options.PublishEventsFailFast();
+            else if (strategy == "Parallel")
+                options.PublishEventsInParallel();
+        });
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using IServiceScope scope = provider.CreateScope();
+        IEventPublisher publisher = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
+        SynchronizationContext? previousContext = SynchronizationContext.Current;
+        var callerContext = new SynchronizationContext();
+        string? previousValue = AmbientContextEvent.CurrentValue.Value;
+        var @event = new AmbientContextEvent(pending);
+        string? observedAfterPublish;
+        bool syncContextRestored;
+        Task publication;
+
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(callerContext);
+            AmbientContextEvent.CurrentValue.Value = "caller";
+            publication = publisher.PublishAsync(@event);
+            observedAfterPublish = AmbientContextEvent.CurrentValue.Value;
+            syncContextRestored = ReferenceEquals(callerContext, SynchronizationContext.Current);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+            AmbientContextEvent.CurrentValue.Value = previousValue;
+            @event.Gate.TrySetResult(null);
+        }
+
+        await publication;
+        observedAfterPublish.ShouldBe("caller");
+        syncContextRestored.ShouldBeTrue();
+    }
+
     [Fact]
     public async Task Given_A_Throwing_Synchronization_Context_When_A_Sequential_Handler_Suspends_Then_Publish_Returns_A_Task_Without_Using_Context_Hooks()
     {
@@ -931,6 +982,32 @@ public sealed class EventSemanticsTests
             @event.StartThreads.Add(Environment.CurrentManagedThreadId);
             return @event.ZuluGate.Task;
         }
+    }
+
+    private sealed class AmbientContextEvent(bool pending) : IEvent
+    {
+        public static AsyncLocal<string?> CurrentValue { get; } = new();
+
+        public bool Pending { get; } = pending;
+
+        public TaskCompletionSource<object?> Gate { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    private sealed class MutatingAmbientContextHandler : IEventHandler<AmbientContextEvent>
+    {
+        public Task HandleAsync(AmbientContextEvent @event, CancellationToken cancellationToken)
+        {
+            AmbientContextEvent.CurrentValue.Value = "handler";
+            SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+            return @event.Pending ? @event.Gate.Task : Task.CompletedTask;
+        }
+    }
+
+    private sealed class SecondAmbientContextHandler : IEventHandler<AmbientContextEvent>
+    {
+        public Task HandleAsync(AmbientContextEvent @event, CancellationToken cancellationToken)
+            => Task.CompletedTask;
     }
 
     #endregion

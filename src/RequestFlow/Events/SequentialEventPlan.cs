@@ -28,6 +28,9 @@ internal sealed class SequentialEventPlan(
             }
 
             Task task = Start(i, @event, services, cancellationToken);
+            if (IsCompletedSuccessfully(task))
+                continue;
+
             try
             {
                 await task.ConfigureAwait(false);

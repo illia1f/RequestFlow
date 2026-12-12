@@ -408,7 +408,10 @@ Argument checks at the public surface throw immediately at the call site:
 | `IEventPublisher.PublishAsync`        | `ArgumentNullException` | `event` is null                         |
 | Task, ValueTask, and stream continuation `Over` methods | `ArgumentNullException` | `rest` is null       |
 | `AddRequestFlow`                      | `ArgumentNullException` | `services` or `configure` is null       |
+| `RegisterHandlersFromAssemblyContaining(Type)` | `ArgumentNullException` | `type` is null                         |
 | `RegisterHandlersFromAssembly`        | `ArgumentNullException` | `assembly` is null                      |
+| `RegisterHandlersFromAssemblies`      | `ArgumentNullException` | `assemblies` is null                    |
+| `RegisterHandlersFromAssemblies`      | `ArgumentException`     | `assemblies` contains a null element    |
 | `RegisterGenericHandler`              | `ArgumentNullException` | `handlerType` or `closingTypes` is null |
 | `RegisterGenericHandler`              | `ArgumentException`     | `closingTypes` contains a null element  |
 | `AddStage`, `AddValueStage`, `AddStreamStage` | `ArgumentNullException` | `stageType` is null              |

@@ -11,10 +11,8 @@ namespace RequestFlow;
 internal sealed class RequestPlan<TRequest, TResponse> : RequestPlan<TResponse>
     where TRequest : IRequest<TResponse>
 {
-    private readonly LevelEntry<TResponse> _handler = ChainBuilder.TypedHandler<TRequest, TResponse>();
-
     /// <inheritdoc />
     public override Task<TResponse> ExecuteAsync(
         object request, IServiceProvider services, CancellationToken cancellationToken)
-        => _handler(request, services, cancellationToken);
+        => LevelFactory.InvokeHandler<TRequest, TResponse>(request, services, cancellationToken);
 }

@@ -1,6 +1,9 @@
 // The methods run at freeze. The bodies they return are the dispatch path.
 
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace RequestFlow;
@@ -47,24 +50,34 @@ internal static class LevelFactory
     // Each typeof stays inside the body, so the body captures nothing and the JIT folds it away.
     public static LevelEntry<TResponse> Handler<TRequest, TResponse>()
         where TRequest : IRequest<TResponse>
-        => (request, services, cancellationToken) =>
-        {
-            var handler = (IRequestHandler<TRequest, TResponse>)
-                services.GetRequiredService(typeof(IRequestHandler<TRequest, TResponse>));
-
-            return NullTaskGuard.FromHandler(
-                handler.HandleAsync((TRequest)request, cancellationToken), typeof(TRequest));
-        };
+        => InvokeHandler<TRequest, TResponse>;
 
     public static LevelEntry<NoResult> VoidHandler<TRequest>()
         where TRequest : IRequest<NoResult>
-        => (request, services, cancellationToken) =>
-        {
-            var handler = (IRequestHandler<TRequest>)
-                services.GetRequiredService(typeof(IRequestHandler<TRequest>));
+        => InvokeVoidHandler<TRequest>;
 
-            return NullTaskGuard.FromHandler(
-                NoResultBridge.CompleteOrNull(handler.HandleAsync((TRequest)request, cancellationToken)),
-                typeof(TRequest));
-        };
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Task<TResponse> InvokeHandler<TRequest, TResponse>(
+        object request, IServiceProvider services, CancellationToken cancellationToken)
+        where TRequest : IRequest<TResponse>
+    {
+        var handler = (IRequestHandler<TRequest, TResponse>)
+            services.GetRequiredService(typeof(IRequestHandler<TRequest, TResponse>));
+
+        return NullTaskGuard.FromHandler(
+            handler.HandleAsync((TRequest)request, cancellationToken), typeof(TRequest));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Task<NoResult> InvokeVoidHandler<TRequest>(
+        object request, IServiceProvider services, CancellationToken cancellationToken)
+        where TRequest : IRequest<NoResult>
+    {
+        var handler = (IRequestHandler<TRequest>)
+            services.GetRequiredService(typeof(IRequestHandler<TRequest>));
+
+        return NullTaskGuard.FromHandler(
+            NoResultBridge.CompleteOrNull(handler.HandleAsync((TRequest)request, cancellationToken)),
+            typeof(TRequest));
+    }
 }

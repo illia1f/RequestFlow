@@ -57,6 +57,23 @@ feat(cqrs): add CQRS contracts, dispatchers, AddCqrs
 test: expand request dispatcher coverage
 ```
 
+## Releases
+
+1. Merge the changes into `main` and prepare the release from a clean checkout.
+2. Set the shared version in `src/Directory.Build.props`. Rename `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to the version and date, replace its comparison link with one between the release tags, and update the release link in [ROADMAP.md](ROADMAP.md).
+3. Run `dotnet restore --force-evaluate` to refresh the benchmark lock files with the new RequestFlow version. Check that the lock file diff only changes what you expect.
+4. On Windows, run `dotnet build -c Release --no-restore` and `dotnet test -c Release --no-build` to cover `net462`. Confirm the version and check the release notes with the same script CI uses.
+
+   ```powershell
+   $version = dotnet msbuild src/RequestFlow/RequestFlow.csproj -getProperty:Version
+   $version
+   ./.github/scripts/Get-ReleaseNotes.ps1 -Version $version
+   ```
+
+5. Commit as `chore(release): <version>`, including the refreshed lock files.
+6. Push the release commit to `main` and run the [release workflow](.github/workflows/release.yml) manually for that commit. Inspect the four packages and their symbol packages in the `release-packages` artifact.
+7. Tag the release commit as `v<version>` and push the tag. The release workflow publishes the packages to NuGet and creates the GitHub Release. Confirm that all four packages show the new version on NuGet.org.
+
 ## Where to read next
 
 - [docs/getting-started.md](docs/getting-started.md)
