@@ -2,7 +2,7 @@
 
 Anything past v1 is direction, not commitment.
 
-Release: [1.0.1](CHANGELOG.md#101---2026-11-11).
+Release: [1.1.0](CHANGELOG.md#110---2026-12-12).
 
 ## v1.0
 

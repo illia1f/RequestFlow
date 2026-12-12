@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Package identity">
-    <VersionPrefix>1.0.1</VersionPrefix>
+    <VersionPrefix>1.1.0</VersionPrefix>
     <VersionSuffix></VersionSuffix>
     <Authors>Illia Filippov</Authors>
     <Company>Illia Filippov</Company>
